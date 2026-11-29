@@ -30,6 +30,15 @@ dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll C:\Oyun\BepInEx\plugi
 **Yöntemler:** DLL ise `BepInPlugin` attribute'undan GUID okur; ayrıca tüm dosyada
 ASCII + UTF-16LE string taraması yapıp `com.xxx.yyy` desenli ID'leri çeker.
 
+### BAT ile kolay kullanım (çift tık / sürükle-bırak)
+
+Derlemeye veya komut yazmaya gerek yok:
+
+- **`SurukleBirak.bat`** → Bir dosyayı/klasörü **bat'in üzerine sürükle-bırak**,
+  hile ID'si anında görünür (ilk açılışta otomatik derler).
+- **`CheatIdFinder.bat`** → Çift tıkla, açılan pencereye dosya/klasör yolunu
+  yaz, `q` ile çık.
+
 **Çıkış kodları:** `0` = temiz, `1` = hata, `2` = bilinen hile ID'si bulundu (CI için).
 
 Örnek çıktı:
