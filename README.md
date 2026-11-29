@@ -15,6 +15,29 @@ hileyi kaldırmadan oyuna girilemez.
 |---|---|
 | `GameDevAntiCheat.cs` | Hile tespiti (BepInEx GUID'leri, şüpheli DLL'ler, Harmony patch'leri, anormal oyun değerleri) → Windows uyarısı + oyunu kapatır |
 | `CheatIdWatcher.cs` | Hile ID'lerini (`com.cheat.baldi` vb.) takip eder, `cheat_id_watchlist.txt`'e kaydeder, tekrar görülünce bildirir |
+| `CheatIdFinder/` | **CLI uygulaması** — bir dosyanın/klasörün içinden hile ID'si (GUID) bulan araç |
+
+## Cheat ID Finder (dosya içinden ID bulan uygulama)
+
+DLL, EXE, ZIP veya herhangi bir dosyanın içinden BepInEx plugin ID'lerini çıkarır:
+
+```powershell
+dotnet build CheatIdFinder/CheatIdFinder.csproj -c Release
+dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll InfiniteBsoda.dll
+dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll C:\Oyun\BepInEx\plugins --all --json
+```
+
+**Yöntemler:** DLL ise `BepInPlugin` attribute'undan GUID okur; ayrıca tüm dosyada
+ASCII + UTF-16LE string taraması yapıp `com.xxx.yyy` desenli ID'leri çeker.
+
+**Çıkış kodları:** `0` = temiz, `1` = hata, `2` = bilinen hile ID'si bulundu (CI için).
+
+Örnek çıktı:
+```
+=== CHEAT ID FINDER ===
+1. [HİLE] com.mod.baldi.infinitebsoda   <- InfiniteBsoda.dll (ASCII)
+Toplam 1 ID, 1 bilinen hile ID'si.
+```
 
 ## Kurulum (build YOK)
 
