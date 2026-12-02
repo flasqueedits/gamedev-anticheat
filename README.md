@@ -19,7 +19,7 @@ hileyi kaldırmadan oyuna girilemez.
 
 ## Kurulum (build YOK)
 
-İki `.cs` dosyasını da olduğu gibi kendi Unity projenin `Assets/` klasörüne at.
+İki `.cs` dosyasını olduğu gibi kendi Unity projenin `Assets/` klasörüne at.
 Unity otomatik derler. DLL build etmezsin, referans eklemezsin, sahneye component
 koymazsın (`RuntimeInitializeOnLoadMethod` otomatik oluşturur).
 
@@ -27,22 +27,30 @@ koymazsın (`RuntimeInitializeOnLoadMethod` otomatik oluşturur).
 
 | # | Yöntem | Ne arar |
 |---|---|---|
+| 0 | `ScanBepInExInstallation()` | **BepInEx'i görür görmez engeller** — `BepInEx/` klasörü, `core/BepInEx.dll`, `doorstop_config.ini`, `winhttp.dll` veya bellekteki Chainloader yeterli; diğer taramaya girmeden uyarı + kapat |
 | 1 | `ScanPluginGuids()` | Yüklü BepInEx plugin GUID'lerini bilinen hile ID listesiyle karşılaştırır |
 | 2 | `ScanPluginFiles()` | `BepInEx/plugins` altındaki şüpheli DLL adlarını tarar |
 | 3 | `ScanHarmonyPatches()` | Oyun assembly'sine Harmony ile patch atılmış metodları bulur |
 | 4 | `ScanSuspiciousGameValues()` | Anormal değerler: aşırı hız, godmode alanları, finaleMode, sıfırlanmış flag'ler |
-| 5 | `ScanAssemblyCode()` | **Assembly-CSharp'a direkt yazılan hile kodları**: şüpheli tip/metot/alan adları, DLL içindeki şüpheli string'ler ve gömülü hile ID'leri |
-| 6 | `TrustedAssemblyHashes` | Temiz DLL'in SHA256 hash'ini girersen, en küçük değişiklik bile yakalanır |
+| 5 | `ScanAssemblyCode()` | **Assembly-CSharp'a direkt yazılan hile kodları**: şüpheli tip/metot/alan adları, DLL string'leri, gömülü hile ID'leri |
+| 6 | `TrustedAssemblyHashes` | Temiz DLL'in SHA256 hash'ini girersen en küçük değişiklik yakalanır |
+
+### En katı mod: BepInEx'i görür görmez engelle
+
+Varsayılan `BlockAnyBepInEx = true` — BepInEx kurulu olduğu anda (klasör/doorstop/
+Chainloader) oyun açılmaz, Windows uyarısı gösterilir. Kendi oyununda BepInEx
+kullanıyorsan kapat:
+
+```csharp
+GameDevAntiCheat.BlockAnyBepInEx = false;
+```
 
 ### Assembly-CSharp'a direkt yazılan hileler
 
-Bazı kişiler BepInEx plugin'i yerine oyunun `Assembly-CSharp.dll`'ini değiştirip
-hile metotları ekler. 3 yolla yakalanır:
-1. Reflection ile şüpheli isimli tipleri/metotları/alanları tarar (Cheat, Godmode, NoClip...)
-2. DLL'in ham byte'larında (ISO-8859-1 + UTF-16) şüpheli kelimeleri arar
-3. Temiz DLL'in hash'ini `TrustedAssemblyHashes` dizisine koyarsın → değişirse oyun kapanır
-
-Hash alma: `powershell "Get-FileHash Assembly-CSharp.dll -Algorithm SHA256"`
+BepInEx plugin'i yerine oyunun `Assembly-CSharp.dll`'ini değiştirenler 3 yolla yakalanır:
+1. Reflection ile şüpheli isimli tipler/metotlar/alanlar (Cheat, Godmode, NoClip...)
+2. DLL ham byte'larında (ISO-8859-1 + UTF-16) şüpheli kelimeler ve hile ID'leri
+3. `TrustedAssemblyHashes` — hash alma: `powershell "Get-FileHash Assembly-CSharp.dll -Algorithm SHA256"`
 
 ## Takip edilen hile ID'leri
 
@@ -80,9 +88,7 @@ dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll InfiniteBsoda.dll
 - **`SurukleBirak.bat`** → Dosyayı bat'in üzerine sürükle-bırak, ID anında görünür
 - **`CheatIdFinder.bat`** → Çift tıkla, dosya/klasör yolunu yaz, `q` ile çık
 
-İkisi de ilk açılışta uygulamayı otomatik derler.
-
-Çıkış kodları: `0` temiz · `1` hata · `2` hile ID'si bulundu.
+İkisi de ilk açılışta uygulamayı otomatik derler. Çıkış kodları: `0` temiz · `1` hata · `2` hile bulundu.
 
 ## Not
 
