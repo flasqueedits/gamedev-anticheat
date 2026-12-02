@@ -1,97 +1,91 @@
-# GameDev Anti-Cheat — Tek Dosya, Build Gerekmez
+# GameDev Anti-Cheat + Cheat ID Watcher + Cheat ID Finder
 
-**Oyun geliştiricileri için** sıfır bağımlılıklı anti-cheat tespit modülü.
-
-## Kurulum (build YOK)
-
-`GameDevAntiCheat.cs` dosyasını **olduğu gibi** kendi Unity projenin
-`Assets/` klasörüne at. Unity otomatik derler. Başka hiçbir şey yapma:
-
-- ❌ DLL build etmen gerekmez
-- ❌ BepInEx / Harmony referansı eklemen gerekmez (hepsi reflection ile okunur)
-- ❌ Sahneye component koyman gerekmez (`RuntimeInitializeOnLoadMethod` otomatik oluşturur)
-- ❌ BepInEx kurulu olması gerekmez (yoksa "temiz" kabul eder)
-
-Oyun açılınca 3 saniye sonra tarama yapar ve sonucu `Debug.Log` ile yazar.
-
-**Koruma modu (varsayılan AÇIK):** Hile tespit edilince:
-1. **Windows uyarı penceresi** (MessageBox) gösterilir — "Yetkisiz Yazılım Tespit Edildi"
-2. **Oyun kapanır** — BepInEx'i/hileyi silmeden oyuna **girilemez**
-
-Uyarı penceresi modal ve üstte (`MB_TOPMOST`) olduğu için görmezden gelinemez.
-"Tamam"a basınca oyun kapanır; tekrar açınca yine tespit edilir.
-
-Sadece uyarı gösterip oyunu kapatmak istemezsen:
-```csharp
-GameDevAntiCheat.BlockAndQuit = false;
-```
-Bu durumda uyarı çıkar ama oyun açık kalır. `OnCheatDetected` olayı her iki
-durumda da tetiklenir (kendi tepkini eklemek için).
+Unity / BepInEx oyunları için **sıfır bağımlılıklı, tek dosyalık, buildsiz** anti-cheat
+referans modülü, hile ID takipçisi ve dosya içinden ID bulan CLI araç.
 
 ## Amaç
 
-Oyununu BepInEx tabanlı hile paketleriyle (ör. **ULTIMATE BALDI CHEAT!**)
-oynayanları tespit edip **geliştiriciye bildirmek**. Böylece oyun yapanlar
-mağdur olmaz — kendi oyunlarına bu dosyayı koyarak hile kullanımını görürler.
+Oyununu BepInEx tabanlı hile paketleriyle oynayanları tespit edip **oyun geliştiricisini
+korumak**. Hile yakalandığında Windows uyarı penceresi gösterilir ve oyun kapanır —
+hileyi kaldırmadan oyuna girilemez.
 
-> **Önemli:** Bu bir *tespit ve uyarı* aracıdır, "kesin koruma" değildir.
-> İstemci tarafı anti-cheat her zaman atlatılabilir. Ciddi rekabetçi oyunlarda
-> **sunucu tarafı doğrulama (authoritative server)** tek gerçek çözümdür.
+## Dosyalar
+
+| Dosya | Ne yapar |
+|---|---|
+| `GameDevAntiCheat.cs` | Hile tespiti → Windows uyarısı + oyunu kapatır |
+| `CheatIdWatcher.cs` | Hile ID'lerini takip eder, `cheat_id_watchlist.txt`'e kaydeder, tekrar görülünce bildirir |
+| `CheatIdFinder/` | CLI uygulaması + BAT dosyaları — dosya içinden hile ID'si bulan araç |
+
+## Kurulum (build YOK)
+
+İki `.cs` dosyasını da olduğu gibi kendi Unity projenin `Assets/` klasörüne at.
+Unity otomatik derler. DLL build etmezsin, referans eklemezsin, sahneye component
+koymazsın (`RuntimeInitializeOnLoadMethod` otomatik oluşturur).
 
 ## Tespit yöntemleri
 
 | # | Yöntem | Ne arar |
 |---|---|---|
-| 1 | `ScanPluginGuids()` | Yüklü BepInEx plugin GUID'lerini bilinen hile GUID listesiyle karşılaştırır (reflection) |
+| 1 | `ScanPluginGuids()` | Yüklü BepInEx plugin GUID'lerini bilinen hile ID listesiyle karşılaştırır |
 | 2 | `ScanPluginFiles()` | `BepInEx/plugins` altındaki şüpheli DLL adlarını tarar |
-| 3 | `ScanHarmonyPatches()` | Oyun assembly'sine (`Assembly-CSharp`) Harmony ile patch atılmış metodları bulur (reflection) |
-| 4 | `ScanSuspiciousGameValues()` | Anormal değerleri kontrol eder: aşırı hız, godmode alanları, finaleMode, sıfırlanmış zorla-tutma flag'leri |
-| 5 | `ScanAssemblyCode()` | **Assembly-CSharp.dll içine doğrudan yazılmış hile kodlarını** bulur: şüpheli tip/metot/alan adları (Cheat, Godmode, NoClip...), DLL içindeki şüpheli string'ler ve gömülü hile ID'leri |
-| 6 | `TrustedAssemblyHashes` | Geliştirici temiz DLL'in SHA256 hash'ini girerse, DLL değiştirildiğinde oyunu kapatır |
+| 3 | `ScanHarmonyPatches()` | Oyun assembly'sine Harmony ile patch atılmış metodları bulur |
+| 4 | `ScanSuspiciousGameValues()` | Anormal değerler: aşırı hız, godmode alanları, finaleMode, sıfırlanmış flag'ler |
+| 5 | `ScanAssemblyCode()` | **Assembly-CSharp'a direkt yazılan hile kodları**: şüpheli tip/metot/alan adları, DLL içindeki şüpheli string'ler ve gömülü hile ID'leri |
+| 6 | `TrustedAssemblyHashes` | Temiz DLL'in SHA256 hash'ini girersen, en küçük değişiklik bile yakalanır |
 
-### Assembly-CSharp'a direkt yazılan hileler (Pat0s vakası)
+### Assembly-CSharp'a direkt yazılan hileler
 
-Bazı kişiler BepInEx plugin'i yerine oyunun kendi `Assembly-CSharp.dll`'ini
-değiştirip hile metotları ekler. Modül bunları 3 yolla yakalar:
-1. Reflection ile şüpheli isimli tipleri/metotları/alanları tarar
-2. DLL'in ham byte'larında (ASCII + UTF-16) şüpheli kelimeleri arar
-3. İstersen temiz DLL'in hash'ini `TrustedAssemblyHashes` dizisine koyarsın —
-   en küçük değişiklik bile yakalanır
+Bazı kişiler BepInEx plugin'i yerine oyunun `Assembly-CSharp.dll`'ini değiştirip
+hile metotları ekler. 3 yolla yakalanır:
+1. Reflection ile şüpheli isimli tipleri/metotları/alanları tarar (Cheat, Godmode, NoClip...)
+2. DLL'in ham byte'larında (ISO-8859-1 + UTF-16) şüpheli kelimeleri arar
+3. Temiz DLL'in hash'ini `TrustedAssemblyHashes` dizisine koyarsın → değişirse oyun kapanır
 
 Hash alma: `powershell "Get-FileHash Assembly-CSharp.dll -Algorithm SHA256"`
 
+## Takip edilen hile ID'leri
+
+```
+com.cheat.baldi
+com.cheat.baldi.infinitebsoda
+com.cheat.baldi.godmode
+com.mod.baldi.infinitebsoda
+com.mod.baldi.bsoda
+com.baldi.cheat
+com.baldicheat
+```
+
+## Koruma modu
+
+Varsayılan: tespit → MessageBox + `Application.Quit()`. Sadece uyarı istersen:
+```csharp
+GameDevAntiCheat.BlockAndQuit = false;
+```
+
 ## Cheat ID Watchers (ID bakıcı)
 
-`CheatIdWatcher.cs` — hile ID'lerini (`com.cheat.baldi` gibi) TAKİP EDER:
-- Yüklü hile plugin ID'lerini (`com.cheat.baldi`, `com.mod.baldi.infinitebsoda`, ...) tarar
-- Yeni ID'leri `<oyun>/BepInEx/cheat_id_watchlist.txt` dosyasına kaydeder
-- Aynı ID tekrar görülürse `OnRepeatOffender` olayını tetikler (kaç kez görüldüğüyle)
-- Sıfır bağımlılık — `GameDevAntiCheat.cs` ile birlikte `Assets/`'e at, build yok
+`CheatIdWatcher`, yakalanan hile ID'lerini `<oyun>/BepInEx/cheat_id_watchlist.txt`'e
+yazar; tekrar görülünce `OnRepeatOffender(id, count)` olayını tetikler.
 
-```csharp
-CheatIdWatcher.OnRepeatOffender += (id, count) =>
-    Debug.LogWarning("[GÜVENLİK] " + id + " " + count + ". kez yakalandı!");
+## Cheat ID Finder (dosya içinden ID bulan uygulama)
+
+```powershell
+dotnet build CheatIdFinder/CheatIdFinder.csproj -c Release
+dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll InfiniteBsoda.dll
 ```
 
-## Kendi tepkini ekle
+### BAT ile kolay kullanım
 
-```csharp
-void Awake()
-{
-    GameDev.AntiCheat.GameDevAntiCheat.OnCheatDetected += finding =>
-    {
-        Debug.LogWarning("[GÜVENLİK] " + finding);
-        // skoru geçersiz say / sunucuya bildir / kullanıcıyı uyar ...
-    };
-}
-```
+- **`SurukleBirak.bat`** → Dosyayı bat'in üzerine sürükle-bırak, ID anında görünür
+- **`CheatIdFinder.bat`** → Çift tıkla, dosya/klasör yolunu yaz, `q` ile çık
 
-Sonuçlara `GameDevAntiCheat.Findings` listesinden de erişebilirsin.
+İkisi de ilk açılışta uygulamayı otomatik derler.
 
-## Kendi oyununa uyarlama
+Çıkış kodları: `0` temiz · `1` hata · `2` hile ID'si bulundu.
 
-- `KnownCheatGuids` ve `SuspiciousFileNames` dizilerini kendi tehd listenle genişlet.
-- `ScanSuspiciousGameValues()` içindeki alan adlarını (`walkSpeed`, `notebooks`,
-  `godMode` vb.) kendi oyun sınıflarının alanlarına göre değiştir.
+## Not
 
-Bu dosya **eğitim ve referans** amaçlıdır; kendi oyununda kullanmakta özgürsün.
+İstemci tarafı anti-cheat her zaman atlatılabilir. Ciddi rekabetçi oyunlarda
+**sunucu tarafı doğrulama (authoritative server)** tek gerçek çözümdür.
+Bu modül eğitim ve referans amaçlıdır.
